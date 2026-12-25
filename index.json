@@ -1,0 +1,52 @@
+{
+  "name": "My Extensions",
+  "badgeLabel": "MY",
+  "signingKey": "9d97a8540e5782a0bb085868848710a00c1a5ac616036b5485cbbb6af27b6b04",
+  "contact": {
+    "website": "https://github.com/crystalcat529/my-extensions"
+  },
+  "extensionList": {
+    "extensions": [
+      {
+        "name": "MMCG18H",
+        "packageName": "eu.kanade.tachiyomi.extension.zh.mmcg18h",
+        "resources": {
+          "apkUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/apk/tachiyomi-zh.mmcg18h-v1.4.8-release.apk",
+          "iconUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/icon/eu.kanade.tachiyomi.extension.zh.mmcg18h.png"
+        },
+        "extensionLib": "1.4",
+        "versionCode": "8",
+        "versionName": "1.4.8",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "7299580301159591278",
+            "name": "18H長篇",
+            "language": "zh",
+            "homeUrl": "https://18h.mm-cg.com"
+          }
+        ]
+      },
+      {
+        "name": "MMCG18HD",
+        "packageName": "eu.kanade.tachiyomi.extension.zh.mmcg18hd",
+        "resources": {
+          "apkUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/apk/tachiyomi-zh.mmcg18hd-v1.4.8-release.apk",
+          "iconUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/icon/eu.kanade.tachiyomi.extension.zh.mmcg18hd.png"
+        },
+        "extensionLib": "1.4",
+        "versionCode": "8",
+        "versionName": "1.4.8",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "7128722986121480384",
+            "name": "18H短篇、同人",
+            "language": "zh",
+            "homeUrl": "https://18h.mm-cg.com"
+          }
+        ]
+      }
+    ]
+  }
+}
