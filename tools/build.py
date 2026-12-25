@@ -1,5 +1,6 @@
-"""Build a two-extension repository from a committed extensions-source revision."""
+"""Build the personal extension repository."""
 import argparse
+from cxcgl import compile_cxcgl
 import gzip
 import hashlib
 import html
@@ -15,14 +16,15 @@ from zipfile import ZipFile
 from google.protobuf import descriptor_pb2, descriptor_pool, json_format, message_factory
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ("mmcg18h", "mmcg18hd")
+OLD_MODULES = ("mmcg18h", "mmcg18hd")
+MODULES = (*OLD_MODULES, "cxcgl")
 PREFIX = "eu.kanade.tachiyomi.extension.zh."
 
 
 def export(source, ref, work):
     paths = ["gradle", "gradlew", "gradle.properties", "settings.gradle.kts",
              "build.gradle.kts", "buildSrc", "common.gradle", "core", "utils",
-             "ktlintCodeStyle.xml", ".editorconfig", *(f"src/zh/{m}" for m in MODULES)]
+             "ktlintCodeStyle.xml", ".editorconfig", *(f"src/zh/{m}" for m in OLD_MODULES)]
     archive = subprocess.check_output(["git", "-C", source, "archive", ref, *paths])
     subprocess.run(["tar", "-xf", "-", "-C", work], input=archive, check=True)
 
@@ -32,7 +34,7 @@ def compile_release(work, sdk, key):
                                                ("KEY_STORE_PASSWORD", "ALIAS", "KEY_PASSWORD")):
         raise SystemExit("Set KEYSTORE, KEY_STORE_PASSWORD, ALIAS and KEY_PASSWORD (see README).")
     (work / "signingkey.jks").symlink_to(key.resolve())
-    subprocess.run(["./gradlew", "--no-daemon", *(f":src:zh:{m}:assembleRelease" for m in MODULES)],
+    subprocess.run(["./gradlew", "--no-daemon", *(f":src:zh:{m}:assembleRelease" for m in OLD_MODULES)],
                    cwd=work, env=dict(os.environ, ANDROID_HOME=str(sdk)), check=True)
 
 
@@ -68,20 +70,47 @@ def inspect(module, work, builds, tools, variant, base):
     metadata = json.loads((output / "output-metadata.json").read_text())
     artifact, = metadata["elements"]
     apk = output / artifact["outputFile"]
+    fingerprint, icon = apk_details(apk, tools, package, code, version, variant)
+    resources = dict(apkUrl=f"{base}/apk/{apk.name}", iconUrl=f"{base}/icon/{package}.png")
+    warning = "CONTENT_WARNING_NSFW" if "isNsfw = true" in config else "CONTENT_WARNING_SAFE"
+    entry = dict(name=name, packageName=package, resources=resources, extensionLib="1.4",
+                 versionCode=code, versionName=version, contentWarning=warning, sources=[source])
+    return fingerprint, entry, apk, icon
+
+
+def apk_details(apk, tools, package, code, version, variant):
     cert = subprocess.check_output([tools / "apksigner", "verify", "--print-certs", apk], text=True)
     fingerprint = field(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})", cert)
     info = subprocess.check_output([tools / "aapt", "dump", "badging", apk], text=True)
     if (not info.startswith(f"package: name='{package}' versionCode='{code}' versionName='{version}'")
-            or f"application-label:'Tachiyomi: {name}'" not in info
             or ("application-debuggable" in info) != (variant == "debug")
             or (variant == "release" and "CN=Android Debug" in cert)):
         raise SystemExit(f"Unexpected package, version or signing mode: {apk}")
     with ZipFile(apk) as archive:
         icon = archive.read(field(r"application-icon-640:'([^']+)'", info))
-    resources = dict(apkUrl=f"{base}/apk/{apk.name}", iconUrl=f"{base}/icon/{package}.png")
-    warning = "CONTENT_WARNING_NSFW" if "isNsfw = true" in config else "CONTENT_WARNING_SAFE"
-    entry = dict(name=name, packageName=package, resources=resources, extensionLib="1.4",
-                 versionCode=code, versionName=version, contentWarning=warning, sources=[source])
+    return fingerprint, icon
+
+
+def add_cxcgl(build, tools, base, rows, out):
+    info = json.loads((build / "keiyoushi-source-info.json").read_text())
+    apk, = (build / "outputs/apk/release").glob("*.apk")
+    jar, = (build / "outputs/jar/release").glob("*.jar")
+    package = PREFIX + "cxcgl"
+    code = str(info["versionCode"])
+    fingerprint, icon = apk_details(apk, tools, package, code, info["versionName"], "release")
+    if info["packageName"] != package or fingerprint != rows[0][0]:
+        raise SystemExit("CxC GL package or certificate mismatch")
+    source, = info["sources"]
+    resources = dict(apkUrl=f"{base}/apk/{apk.name}", iconUrl=f"{base}/icon/{package}.png",
+                     jarUrl=f"{base}/jar/{jar.name}")
+    entry = dict(name=info["name"], packageName=package, resources=resources,
+                 extensionLib=info["extensionLib"], versionCode=code, versionName=info["versionName"],
+                 contentWarning={1: "CONTENT_WARNING_SAFE", 2: "CONTENT_WARNING_MIXED",
+                                 3: "CONTENT_WARNING_NSFW"}[info["contentWarning"]],
+                 sources=[dict(id=str(source["id"]), name=source["name"], language=source["lang"],
+                               homeUrl=source["baseUrl"])])
+    (out / "jar").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(jar, out / "jar" / jar.name)
     return fingerprint, entry, apk, icon
 
 
@@ -105,7 +134,7 @@ def encode(index, work):
 
 def write_repo(rows, website, work, out):
     if len({r[0] for r in rows}) != 1:
-        raise SystemExit("Both APKs must have the same signing certificate.")
+        raise SystemExit("All APKs must have the same signing certificate.")
     entries = [r[1] for r in rows]
     meta = dict(name="My Extensions", website=website, signingKeyFingerprint=rows[0][0])
     index = dict(name=meta["name"], badgeLabel="MY", signingKey=rows[0][0],
@@ -115,10 +144,12 @@ def write_repo(rows, website, work, out):
         (out / folder).mkdir(parents=True, exist_ok=True)
     links = []
     for _, entry, apk, icon in rows:
-        shutil.copyfile(apk, out / "apk" / apk.name)
+        if apk.resolve() != (out / "apk" / apk.name).resolve():
+            shutil.copyfile(apk, out / "apk" / apk.name)
         (out / "icon" / (entry["packageName"] + ".png")).write_bytes(icon)
         label = html.escape(entry["sources"][0]["name"])
-        links.append(f'<li><a href="apk/{apk.name}">{label} · {entry["versionName"]}</a> (18+)</li>')
+        warning = {"CONTENT_WARNING_MIXED": " (混合內容)", "CONTENT_WARNING_NSFW": " (18+)"}.get(entry["contentWarning"], "")
+        links.append(f'<li><a href="apk/{apk.name}">{label} · {entry["versionName"]}</a>{warning}</li>')
     (out / "index.pb").write_bytes(binary)
     for filename, value in (("index.json", index), ("repo.json", dict(meta=meta)),
                             ("index.min.json", list(map(legacy, entries)))):
@@ -133,6 +164,7 @@ def main():
     parser.add_argument("--source", type=Path, default=ROOT.parent / "extensions-source")
     parser.add_argument("--ref", default="custom-source")
     parser.add_argument("--repo", default="crystalcat529/my-extensions")
+    parser.add_argument("--cxcgl-build", type=Path, help="Import a signed CxC GL build and keep published 1.4 APKs")
     parser.add_argument("--preview", action="store_true", help="Reuse existing local debug APKs")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
@@ -144,11 +176,29 @@ def main():
     base = f"https://raw.githubusercontent.com/{args.repo}/repo"
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        export(args.source, args.ref, work)
+        key = Path(os.environ["KEYSTORE"]) if os.getenv("KEYSTORE") else None
+        if args.cxcgl_build:
+            if args.preview:
+                parser.error("--preview and --cxcgl-build cannot be combined")
+            published = json.loads((ROOT / "index.json").read_text())["extensionList"]["extensions"]
+            packages = {e["packageName"]: e for e in published}
+            rows = []
+            for module in OLD_MODULES:
+                entry = packages[PREFIX + module]
+                apk = ROOT / "apk" / legacy(entry)["apk"]
+                fingerprint, icon = apk_details(apk, tools, entry["packageName"], entry["versionCode"],
+                                                entry["versionName"], "release")
+                resources = dict(apkUrl=f"{base}/apk/{apk.name}", iconUrl=f"{base}/icon/{PREFIX}{module}.png")
+                rows.append((fingerprint, dict(entry, resources=resources), apk, icon))
+        else:
+            export(args.source, args.ref, work)
+            if not args.preview:
+                compile_release(work, sdk, key)
+            rows = [inspect(m, work, args.source if args.preview else work, tools,
+                            "debug" if args.preview else "release", base) for m in OLD_MODULES]
         if not args.preview:
-            compile_release(work, sdk, Path(os.environ["KEYSTORE"]) if os.getenv("KEYSTORE") else None)
-        rows = [inspect(m, work, args.source if args.preview else work, tools,
-                        "debug" if args.preview else "release", base) for m in MODULES]
+            build = args.cxcgl_build or compile_cxcgl(args.source, work / "modern", sdk, key)
+            rows.append(add_cxcgl(build, tools, base, rows, args.out))
         write_repo(rows, f"https://github.com/{args.repo}", work, args.out)
     print(f"{'DEBUG preview' if args.preview else 'Release'}: {args.out}/index.pb")
 
