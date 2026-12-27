@@ -11,12 +11,13 @@
         "name": "MMCG18H",
         "packageName": "eu.kanade.tachiyomi.extension.zh.mmcg18h",
         "resources": {
-          "apkUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/apk/tachiyomi-zh.mmcg18h-v1.4.8-release.apk",
-          "iconUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/icon/eu.kanade.tachiyomi.extension.zh.mmcg18h.png"
+          "apkUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/apk/tachiyomi-zh.mmcg18h-v1.6.0.apk",
+          "iconUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/icon/eu.kanade.tachiyomi.extension.zh.mmcg18h.png",
+          "jarUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/jar/tachiyomi-zh.mmcg18h-v1.6.0.jar"
         },
-        "extensionLib": "1.4",
-        "versionCode": "8",
-        "versionName": "1.4.8",
+        "extensionLib": "1.6",
+        "versionCode": "106000",
+        "versionName": "1.6.0",
         "contentWarning": "CONTENT_WARNING_NSFW",
         "sources": [
           {
@@ -31,12 +32,13 @@
         "name": "MMCG18HD",
         "packageName": "eu.kanade.tachiyomi.extension.zh.mmcg18hd",
         "resources": {
-          "apkUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/apk/tachiyomi-zh.mmcg18hd-v1.4.8-release.apk",
-          "iconUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/icon/eu.kanade.tachiyomi.extension.zh.mmcg18hd.png"
+          "apkUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/apk/tachiyomi-zh.mmcg18hd-v1.6.0.apk",
+          "iconUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/icon/eu.kanade.tachiyomi.extension.zh.mmcg18hd.png",
+          "jarUrl": "https://raw.githubusercontent.com/crystalcat529/my-extensions/repo/jar/tachiyomi-zh.mmcg18hd-v1.6.0.jar"
         },
-        "extensionLib": "1.4",
-        "versionCode": "8",
-        "versionName": "1.4.8",
+        "extensionLib": "1.6",
+        "versionCode": "106000",
+        "versionName": "1.6.0",
         "contentWarning": "CONTENT_WARNING_NSFW",
         "sources": [
           {
